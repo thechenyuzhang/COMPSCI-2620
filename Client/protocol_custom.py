@@ -6,7 +6,7 @@ MSGLEN = 409600  # Increased buffer size for large messages
 
 class CustomChatClient:
     def __init__(self):
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock = None
         self.connected = False
 
     def connect(self):

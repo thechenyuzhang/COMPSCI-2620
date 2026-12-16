@@ -7,11 +7,10 @@ MSGLEN = 409600
 
 class ChatClient:
     def __init__(self):
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock = None
         self.connected = False
     def connect(self):
         if self.connected:
-            self.disconnect()  # Ensure previous connection is closed
             return
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.connect((server_host, server_port))

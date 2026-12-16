@@ -1,100 +1,21 @@
-# COMPSCI-2620
+# Distributed computing • Chat protocols, clocks and replication
 
-COMPSCI 2620 Distributed Computing
+The course projects move from defining a wire format to reasoning about ordering and failure. The same chat actions make it possible to compare a custom protocol with JSON and gRPC.
 
-Engineering Notebook:
-https://docs.google.com/document/d/1pJsdxNyj0JfCWV2ZRaI3XJYShZaj2NPJFMj62kgvS14/edit?usp=sharing
+## How it works
 
-## set up environment
+Read [the protocol notes](protocol_design.md), then compare [the custom client](Client/protocol_custom.py) with [the JSON client](Client/protocol_JSON.py). Continue to [logical clocks](ScaleModelsLogicalClocks/README.md) and [replicated gRPC](replication_grpc/README.md) for the distributed experiments.
 
-Set up `Conda Virtual Environments`
+Run the client suite from the root on macOS or Linux. It substitutes sockets and tests request handling without starting a server. The clients now create sockets on connection, and the tests patch the modules they actually import.
 
-- `conda create --name cs262-venv python=3.9`
-- `conda activate cs262-venv`
-- `pip install -r requirements.txt`
+## Offline check
 
-# Design Exercise 1
-
-## if you change chat.proto
-
-run this command to regenerate chat_pb2_grpc.py and chat_pb2.py and remember to place it inside the gRPC folder.
-`python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. chat.proto`
-
-## how to run Client
-
-`cd Client`
-`streamlit run app.py`
-
-## how to run Server
-
-`cd Server`
-`python3 app.py`
-
-# Design Exercise 2 - gRPC implementatino
-
-## how to run Client
-
-`cd gRPC`
-`streamlit run app.py`
-
-## how to run Server
-
-`cd gRPC`
-`python grpc_server.py`
-
-## how to run test cases in gRPC implementation
-
-`cd gRPC/tests`
-`python -m unittest test_client`
-`python -m unittest test_server`
-
-Then, you will see something like this
-
-```
-❯ python -m unittest test_client
-......INFO:grpc_client:Logging out and cleaning up
-INFO:grpc_client:Stopping subscription thread
-...
-----------------------------------------------------------------------
-Ran 9 tests in 0.007s
-
-OK
+```sh
+PYTHONPATH=Client python3 -m unittest discover -s Client/test
 ```
 
-or this for the server
+## Results and limits
 
-```
-❯ python -m unittest test_server
-ERROR:root:Invalid session ID: invalid-session-id
-ERROR:root:Authentication error: StatusCode.UNAUTHENTICATED: Invalid session
-.ERROR:root:Missing session ID in request
-ERROR:root:Authentication error: StatusCode.UNAUTHENTICATED: Missing session ID
-.INFO:root:Successfully authenticated user: testuser
-.......
-----------------------------------------------------------------------
-Ran 9 tests in 0.297s
+All 20 client tests passed locally. They cover both protocol clients. Server persistence, throughput, replication and leader election require independent integration runs.
 
-OK
-```
-
-## Screenshot
-
-### log in view
-
-<img width="832" alt="Screenshot 2025-02-12 at 11 54 51 AM" src="https://github.com/user-attachments/assets/f0af6fdf-6b0b-47c8-8e66-f492fefb1a28" />
-
-### sign up view
-
-<img width="829" alt="Screenshot 2025-02-12 at 11 54 58 AM" src="https://github.com/user-attachments/assets/e05bb42d-f7ce-47ce-ab70-39b8874899ae" />
-
-### without selecting a user to chat
-
-<img width="855" alt="Screenshot 2025-02-12 at 11 55 04 AM" src="https://github.com/user-attachments/assets/6e8a8c29-e758-45ef-aa3d-a0e970ea7832" />
-
-### after selecting a user to chat
-
-<img width="849" alt="Screenshot 2025-02-12 at 11 55 10 AM" src="https://github.com/user-attachments/assets/70f1c06f-8a4b-4ea0-a3b3-c87fc573d56d" />
-
-# Design Exercise 3
-
-See the ScaleModelsLogicalClocks folder
+[Course notebook and server setup at the original revision](https://github.com/thechenyuzhang/COMPSCI-2620/blob/7ddde2493d0332d49ffac93823d2aab76b19394b/README.md)

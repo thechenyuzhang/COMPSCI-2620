@@ -4,3 +4,10 @@ __pycache__/
 chat.db
 .pytest_cache/
 chat_server.egg-info/
+
+# Local development files
+.DS_Store
+*.py[cod]
+venv/
+.env
+.env.local
