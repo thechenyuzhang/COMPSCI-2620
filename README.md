@@ -1,36 +1,47 @@
-# Distributed computing through a chat application
+# What does “message sent” mean?
 
-A user sends a two-word message. To make it arrive exactly as written, a client and server must agree where the recipient ends, how long the message is and what counts as an acknowledgment. Add a second machine and the same action raises questions about ordering and recovery.
+**Harvard COMPSCI 2620 · Distributed Computing** · [Engineering notebook](https://docs.google.com/document/d/1pJsdxNyj0JfCWV2ZRaI3XJYShZaj2NPJFMj62kgvS14/edit?usp=sharing)
 
-These course projects approach distributed systems through the path of a chat message, from the first bytes written to a socket to the coordination required when replicas disagree.
+In these course assignments I followed one chat operation from a custom socket protocol to JSON, gRPC and replicated storage. The user action stayed simple. The meaning of a successful response changed with every layer.
 
-These assignments were part of Harvard COMPSCI 2620. The client implementations share a familiar user action, making the protocol differences easier to isolate. When diagnosing a failure, it helps to ask which boundary was crossed successfully. A correctly constructed string can still be framed incorrectly on a stream, and a successful read from one server says little about what another replica knows.
+## How many bytes does a greeting take?
 
-## Compare one operation
+For a recipient named `sam`, the [custom client](Client/protocol_custom.py) places the message length before the content. The [JSON client](Client/protocol_JSON.py) serializes a dictionary with Python's default `json.dumps` settings. The following counts cover the UTF-8 request payload passed to `sendall`, excluding transport overhead and responses.
 
-Suppose the recipient is `sam` and the message is `hi there`. The [custom client](Client/protocol_custom.py) builds a request with a length field.
+| Message | Characters | UTF-8 message bytes | Custom request | JSON request |
+|---|---:|---:|---:|---:|
+| `hi there` | 8 | 8 | 19 bytes | 61 bytes |
+| `你好` | 2 | 6 | 17 bytes | 65 bytes |
 
-```text
-SEND sam 8 hi there
+The shorter greeting makes the JSON request longer because default serialization escapes the two non-ASCII characters. The custom request declares a length of **2** while transmitting **6** message bytes. Both sides need to agree on the unit before using that number to read from a byte stream.
+
+<details>
+<summary>Reproduce the payload comparison with Python alone</summary>
+
+The custom request for the first example is `SEND sam 8 hi there`. This snippet uses the same field order and encodings as the two clients.
+
+```sh
+python3 - <<'PY'
+import json
+for message in ("hi there", "你好"):
+    custom = f"SEND sam {len(message)} {message}"
+    structured = json.dumps({"action": "send", "recipient": "sam", "message": message})
+    print(len(message), len(message.encode()), len(custom.encode()), len(structured.encode()))
+PY
 ```
 
-The [JSON client](Client/protocol_JSON.py) expresses the same operation with named fields.
+</details>
 
-```json
-{"action":"send","recipient":"sam","message":"hi there"}
-```
+## What happens if the acknowledgment never arrives?
 
-The custom form relies on a shared parsing convention. JSON preserves field names and string boundaries at the cost of extra bytes. The examples show the logical requests. Measuring actual overhead would also require capturing framing and responses.
+The [protocol notes](protocol_design.md) document the original operations. The [Protobuf definition](gRPC/proto/chat.proto) makes `SendMessage` a typed request and gives live notifications their own stream. The [logical clock exercise](ScaleModelsLogicalClocks/README.md) asks how different processes can order related events.
 
-The custom sender uses the character count before encoding as UTF-8. For this ASCII example the character and byte counts agree. A useful compatibility test would send a multilingual greeting and verify what the receiver considers a unit of length.
+The [replicated server](replication_grpc/grpc_server.py) adds another decision. A client can lose the connection after the server records a message and before the client sees its ID. Retrying might duplicate the message. Treating the first attempt as successful might lose it.
 
-## From one connection to several processes
+For a recovery experiment, use the [three-server configuration](replication_grpc/README.md), interrupt the response after recording the write, and compare the recipient's history before and after a retry. Count missing and duplicated messages separately. This is a proposed failure test. The verified result here is **20 passing isolated client tests**.
 
-- [Protocol notes](protocol_design.md) describe the request and response vocabulary. Start by tracing the success and failure paths for a single operation.
-- [Logical clocks](ScaleModelsLogicalClocks/README.md) introduce ordering. Ask which events are linked by a message and which could have happened independently.
-- [Replicated gRPC](replication_grpc/README.md) introduces another question. What happens if a client loses its connection after sending a message but before receiving acknowledgment?
-
-## Run the isolated client tests
+<details>
+<summary>Run the client tests without opening a connection</summary>
 
 ```sh
 PYTHONPATH=Client python3 -m unittest discover -s Client/test
@@ -38,8 +49,8 @@ PYTHONPATH=Client python3 -m unittest discover -s Client/test
 
 The clients create their sockets when connecting. The tests replace the socket dependency in the module that uses it, allowing requests to be examined without opening a network connection. All **20 client tests** passed locally across both protocol implementations.
 
-A separate integration run is needed to establish persistence, leader election or throughput. A useful next test would interrupt a connection at the acknowledgment boundary and count delivered messages after a retry. A duplicate and a missing message should be recorded as separate outcomes.
-
 [Course notebook and server setup (archive)](https://github.com/thechenyuzhang/COMPSCI-2620/blob/7ddde2493d0332d49ffac93823d2aab76b19394b/README.md)
+
+</details>
 
 [Chenyu Zhang](https://www.chenyuzhang.com/) · [More projects](https://www.chenyuzhang.com/#home)
